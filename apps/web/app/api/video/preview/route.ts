@@ -14,22 +14,19 @@ function getPreviewGifKey(ownerId: string, videoId: string) {
 	return `${ownerId}/${videoId}/preview/animated-preview.gif`;
 }
 
-function getFallbackResponse(request: NextRequest, videoId: string) {
-	if (request.nextUrl.searchParams.get("fallback") !== "og") {
-		return new NextResponse(null, { status: 404 });
-	}
-
-	const fallbackUrl = new URL("/api/video/og", request.url);
-	fallbackUrl.searchParams.set("videoId", videoId);
-	const response = NextResponse.redirect(fallbackUrl, 302);
-	response.headers.set("Cache-Control", "private, no-store, max-age=0");
-	return response;
-}
-
 export async function GET(request: NextRequest) {
 	const rawVideoId = request.nextUrl.searchParams.get("videoId");
 	if (!rawVideoId) {
 		return new NextResponse(null, { status: 400 });
+	}
+
+	// Older rich links used this URL even when a screen-capture GIF exists.
+	if (request.nextUrl.searchParams.get("fallback") === "og") {
+		const ogUrl = new URL("/api/video/og", request.url);
+		ogUrl.searchParams.set("videoId", rawVideoId);
+		const response = NextResponse.redirect(ogUrl, 302);
+		response.headers.set("Cache-Control", "private, no-store, max-age=0");
+		return response;
 	}
 
 	const videoId = Video.VideoId.make(rawVideoId);
@@ -50,10 +47,7 @@ export async function GET(request: NextRequest) {
 
 			if (
 				!hasPreview &&
-				!(
-					request.nextUrl.searchParams.get("fallback") !== "og" &&
-					(yield* ensureLoomPreviewGif(video, bucket, previewKey))
-				)
+				!(yield* ensureLoomPreviewGif(video, bucket, previewKey))
 			)
 				return null;
 
@@ -66,9 +60,7 @@ export async function GET(request: NextRequest) {
 		return new NextResponse(null, { status: 404 });
 	}
 
-	if (!previewUrl) {
-		return getFallbackResponse(request, rawVideoId);
-	}
+	if (!previewUrl) return new NextResponse(null, { status: 404 });
 
 	const response = NextResponse.redirect(previewUrl, 302);
 	response.headers.set("Cache-Control", "public, max-age=300");

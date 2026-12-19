@@ -1,6 +1,9 @@
 import { serverEnv } from "@cap/env";
 import type { PublicShareVideo } from "@/lib/public-share-video";
-import { buildVideoOgImageUrl } from "@/lib/share-video-metadata";
+import {
+	buildVideoOgImageUrl,
+	VIDEO_PREVIEW_TITLE,
+} from "@/lib/share-video-metadata";
 
 const DEFAULT_WIDTH = 800;
 const DEFAULT_HEIGHT = 450;
@@ -12,7 +15,6 @@ export type OEmbedVideo = {
 	provider_name: "Cap";
 	provider_url: string;
 	title: string;
-	author_name?: string;
 	cache_age: number;
 	html: string;
 	width: number;
@@ -133,8 +135,7 @@ export const buildOEmbedVideo = ({
 		type: "video",
 		provider_name: "Cap",
 		provider_url: new URL("/", webUrl).toString(),
-		title: video.name,
-		...(video.ownerName ? { author_name: video.ownerName } : {}),
+		title: VIDEO_PREVIEW_TITLE,
 		cache_age: 300,
 		html,
 		width: dimensions.width,

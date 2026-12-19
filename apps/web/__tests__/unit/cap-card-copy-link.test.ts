@@ -163,6 +163,9 @@ describe("cap card copy link", () => {
 		await act(async () => copyLinkItem().click());
 
 		expect(mocks.copy).toHaveBeenCalledOnce();
+		expect(mocks.copy).toHaveBeenCalledWith(
+			expect.objectContaining({ title: "Video recording" }),
+		);
 		expect(mocks.success).not.toHaveBeenCalled();
 		expect(checkMark()).toBeNull();
 

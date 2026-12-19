@@ -77,10 +77,10 @@ describe("Slack video unfurls", () => {
 		).toMatchObject({
 			type: "video",
 			title_url: "https://cap.so/s/abc123",
-			video_url: "https://cap.so/embed/abc123?autoplay=true&slack=true",
+			video_url: "https://cap.so/embed/abc123?slack=true",
 			thumbnail_url: "https://cap.so/api/video/og?videoId=abc123",
 			provider_name: "Cap",
-			author_name: "Richie",
+			title: { text: "Video recording" },
 		});
 	});
 
@@ -124,7 +124,7 @@ describe("Slack video unfurls", () => {
 		);
 	});
 
-	it("keeps video block text within Slack's strict limits", () => {
+	it("omits the recording title and author from Slack previews", () => {
 		const block = buildSlackVideoBlock({
 			video: {
 				...video,
@@ -135,8 +135,9 @@ describe("Slack video unfurls", () => {
 			webUrl: "https://cap.so",
 		});
 
-		expect(block.title.text).toHaveLength(199);
-		expect(block.author_name).toHaveLength(49);
+		expect(block.title.text).toBe("Video recording");
+		expect(block.alt_text).toBe("Video recording");
+		expect(block).not.toHaveProperty("author_name");
 	});
 
 	it("publishes only eligible links using the event unfurl locator", async () => {

@@ -13,9 +13,9 @@ import { getPublishedRecordingThumbnailKey } from "@cap/web-backend/src/Storage/
 import { Video } from "@cap/web-domain";
 import { eq } from "drizzle-orm";
 import { Cause, Effect, Exit, Option } from "effect";
-import { extractPosterFrameDataUri } from "@/lib/og/poster-frame";
 import { renderVideoOg, renderVideoOgStatus } from "@/lib/og/video-og";
 import { runPromise, runPromiseExit } from "@/lib/server";
+import { VIDEO_PREVIEW_TITLE } from "@/lib/share-video-metadata";
 import { decodeStorageVideo } from "@/lib/video-storage";
 
 export async function generateVideoOgImage(
@@ -48,19 +48,31 @@ export async function generateVideoOgImage(
 		});
 	}
 
-	let screenshotUrl: string | undefined;
+	return renderVideoOg({
+		kind: "video",
+		video: {
+			title: video.isScreenshot ? video.name : VIDEO_PREVIEW_TITLE,
+			ownerName: video.isScreenshot ? (ownerName ?? undefined) : undefined,
+			duration: video.duration ?? undefined,
+			screenshotUrl: await getPreviewImage(video),
+			isScreenshot: video.isScreenshot,
+		},
+	});
+}
+
+async function getPreviewImage(video: typeof videos.$inferSelect) {
+	const customThumbnail = getCustomThumbnailKey(video);
+	if (!customThumbnail && !video.isScreenshot) return;
 
 	try {
-		await Effect.gen(function* () {
+		return await Effect.gen(function* () {
 			const [bucket] = yield* Storage.getAccessForVideo(
 				decodeStorageVideo(video),
 			);
 			const publishedThumbnail =
-				getCustomThumbnailKey(video) ??
-				getPublishedRecordingThumbnailKey(video);
+				customThumbnail ?? getPublishedRecordingThumbnailKey(video);
 			if (publishedThumbnail) {
-				screenshotUrl = yield* bucket.getSignedObjectUrl(publishedThumbnail);
-				return;
+				return yield* bucket.getSignedObjectUrl(publishedThumbnail);
 			}
 			const listResponse = yield* bucket.listObjects({
 				prefix: `${video.ownerId}/${video.id}/`,
@@ -70,31 +82,11 @@ export async function generateVideoOgImage(
 			);
 
 			if (!screenshotKey) return;
-			screenshotUrl = yield* bucket.getSignedObjectUrl(screenshotKey);
+			return yield* bucket.getSignedObjectUrl(screenshotKey);
 		}).pipe(runPromise);
 	} catch (error) {
 		console.error("Error generating URL for screenshot:", error);
 	}
-
-	// The media pipeline writes the screenshot asynchronously — fall back to
-	// grabbing a frame from the playable source so fresh uploads still get a
-	// real thumbnail.
-	if (!screenshotUrl && !video.isScreenshot) {
-		screenshotUrl = await extractPosterFrameDataUri(video.id).catch(
-			() => undefined,
-		);
-	}
-
-	return renderVideoOg({
-		kind: "video",
-		video: {
-			title: video.name,
-			ownerName: ownerName ?? undefined,
-			duration: video.duration ?? undefined,
-			screenshotUrl,
-			isScreenshot: video.isScreenshot,
-		},
-	});
 }
 
 // Link previews are cached publicly, so they only show what a signed-out

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dub } from "../../../../packages/utils/src/lib/dub";
 import { GET as getMarketingOg } from "../../app/api/og/route";
@@ -140,7 +141,31 @@ describe("/api/og signing secret", () => {
 });
 
 describe("video og", () => {
-	it("renders the video layout with caching headers", async () => {
+	it("center-crops the frame without tiling, branding or a play icon", async () => {
+		const frame = await sharp({
+			create: { width: 1200, height: 640, channels: 3, background: "#23845a" },
+		})
+			.extend({ top: 40, bottom: 40, background: "red" })
+			.png()
+			.toBuffer();
+		const res = await renderVideoOg({
+			kind: "video",
+			video: {
+				title: "Product demo",
+				ownerName: "Presenter",
+				screenshotUrl: `data:image/png;base64,${frame.toString("base64")}`,
+			},
+		});
+		const image = sharp(Buffer.from(await res.arrayBuffer()));
+		const { channels } = await image.stats();
+		expect(channels.slice(0, 3).map(({ min, max }) => [min, max])).toEqual([
+			[35, 35],
+			[132, 132],
+			[90, 90],
+		]);
+	});
+
+	it("keeps titles and owner names out of the cached fallback image", async () => {
 		const res = await renderVideoOg({
 			kind: "video",
 			video: {
@@ -153,9 +178,18 @@ describe("video og", () => {
 		expect(res.headers.get("cache-control")).toContain(
 			"stale-while-revalidate",
 		);
-		const { width, height } = pngSize(Buffer.from(await res.arrayBuffer()));
-		expect(width).toBe(1200);
-		expect(height).toBe(630);
+		const fallback = Buffer.from(await res.arrayBuffer());
+		expect(pngSize(fallback)).toEqual({ width: 1200, height: 630 });
+		const other = await renderVideoOg({
+			kind: "video",
+			video: {
+				title: "Alex’s MacBook Pro — Built-in Retina Display",
+				ownerName: "Alex",
+				duration: 204,
+				screenshotUrl: "data:image/png;base64,invalid",
+			},
+		});
+		expect(Buffer.from(await other.arrayBuffer()).equals(fallback)).toBe(true);
 	});
 
 	it.each(["locked", "password", "not-found"] as const)(
@@ -193,7 +227,7 @@ describe("rich share link", () => {
 
 	it("builds the preview image url", () => {
 		expect(videoPreviewImageUrl("https://cap.so", "abc123")).toBe(
-			"https://cap.so/api/video/preview?videoId=abc123&fallback=og",
+			"https://cap.so/api/video/og?videoId=abc123",
 		);
 	});
 
@@ -201,7 +235,7 @@ describe("rich share link", () => {
 		const html = richVideoLinkHtml({
 			url: 'https://cap.so/s/abc?"><script>',
 			title: '<img onerror=alert(1)> & "quotes"',
-			previewImageUrl: "https://cap.so/api/video/preview?videoId=abc",
+			previewImageUrl: videoPreviewImageUrl("https://cap.so", "abc"),
 		});
 		expect(html).not.toContain("<script>");
 		expect(html).not.toContain("<img onerror");
@@ -216,7 +250,7 @@ describe("rich share link", () => {
 		const html = richVideoLinkHtml({
 			url: "https://cap.link/abc123?t=12",
 			title: "Weekly update",
-			previewImageUrl: "https://cap.so/api/video/preview?videoId=abc123",
+			previewImageUrl: videoPreviewImageUrl("https://cap.so", "abc123"),
 		});
 		const text = html
 			.replace(/<\/p>/g, "\n")

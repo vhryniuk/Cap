@@ -62,7 +62,6 @@ import {
 } from "@/lib/permissions/roles";
 import { resolveDefaultPlaybackSpeed } from "@/lib/playback-speed";
 import { getPlayerBrand, playerBrandAttributes } from "@/lib/player-brand";
-import { getPublicShareVideo } from "@/lib/public-share-video";
 import * as EffectRuntime from "@/lib/server";
 import { runPromise } from "@/lib/server";
 import { getSharePageBranding } from "@/lib/share-branding";
@@ -87,7 +86,6 @@ import {
 } from "@/lib/share-web-url";
 import { isVideoOverShareableLinkLimit } from "@/lib/shareable-link-quota";
 import {
-	isIframelyCrawlerUserAgent,
 	isSocialCrawlerUserAgent,
 	SOCIAL_REFERRER_DOMAINS,
 } from "@/lib/social-crawlers";
@@ -314,11 +312,6 @@ export async function generateMetadata(
 	);
 	const canRenderSocialPreview =
 		isAllowedReferrer || isSocialCrawlerUserAgent(requestUserAgent);
-	const iframelyVideo = isIframelyCrawlerUserAgent(requestUserAgent)
-		? await getPublicShareVideo(videoId).catch(() => null)
-		: null;
-	const shouldAdvertiseIframelyPlayer =
-		iframelyVideo !== null && !iframelyVideo.isScreenshot;
 	// Share pages also serve verified custom domains. Metadata has to point at
 	// the host the visitor used, or Slack drops the preview image.
 	const webUrl = await resolveShareWebUrl(headersList);
@@ -363,13 +356,7 @@ export async function generateMetadata(
 					return {
 						...buildShareVideoMetadata({
 							videoId,
-							name: video.name,
-							sourceType: video.source.type,
-							width: Option.getOrNull(video.width),
-							height: Option.getOrNull(video.height),
 							webUrl,
-							canonicalWebUrl: buildEnv.NEXT_PUBLIC_WEB_URL,
-							advertiseIframelyPlayer: shouldAdvertiseIframelyPlayer,
 							thumbnailVersion: getCustomThumbnailVersion(
 								Option.getOrNull(video.metadata),
 							),

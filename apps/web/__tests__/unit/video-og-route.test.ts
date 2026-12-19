@@ -1,9 +1,13 @@
 import { Effect } from "effect";
 import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	renders: 0,
+	storageReads: 0,
+	signedKeys: [] as string[],
+	thumbnailUrl: "",
 	lookups: [] as string[],
 	videos: new Map<string, Record<string, unknown>>(),
 	spacePasswords: new Map<string, string[]>(),
@@ -76,7 +80,17 @@ vi.mock("@cap/web-backend", async () => {
 	return {
 		findScreenshotObjectKey: () => undefined,
 		Storage: {
-			getAccessForVideo: () => Effect.fail(new Error("no storage in tests")),
+			getAccessForVideo: () => {
+				mocks.storageReads++;
+				return Effect.succeed([
+					{
+						getSignedObjectUrl: (key: string) => {
+							mocks.signedKeys.push(key);
+							return Effect.succeed(mocks.thumbnailUrl);
+						},
+					},
+				]);
+			},
 		},
 		VideosPolicy,
 		testVideosPolicy: VideosPolicy.make({
@@ -89,9 +103,6 @@ vi.mock("@cap/web-backend", async () => {
 });
 vi.mock("@cap/web-backend/src/Storage/recording-output", () => ({
 	getPublishedRecordingThumbnailKey: () => null,
-}));
-vi.mock("@/lib/og/poster-frame", () => ({
-	extractPosterFrameDataUri: async () => undefined,
 }));
 vi.mock("@/lib/server", async () => {
 	const { Video } = await import("@cap/web-domain");
@@ -141,6 +152,9 @@ const fetchOg = async (
 describe("/api/video/og", () => {
 	beforeEach(() => {
 		mocks.renders = 0;
+		mocks.storageReads = 0;
+		mocks.signedKeys = [];
+		mocks.thumbnailUrl = "data:image/png;base64,invalid";
 		mocks.lookups = [];
 		mocks.videos = new Map();
 		mocks.spacePasswords = new Map();
@@ -265,6 +279,62 @@ describe("/api/video/og", () => {
 		const locked = await fetchOg(GET, "?videoId=locked1&v=old1");
 		expect(locked.status).toBe(200);
 		expect(locked.headers.location).toBeUndefined();
+	});
+
+	it("never reads automatic frames and falls back safely if the selected image fails", async () => {
+		const video = {
+			id: "abc123",
+			ownerId: "owner",
+			name: "Alex’s MacBook Pro",
+			public: true,
+			password: null,
+			duration: 42,
+		};
+		mocks.videos.set(video.id, video);
+		const GET = await loadRoute();
+		const generic = await fetchOg(GET, "?videoId=abc123");
+		expect(mocks.storageReads).toBe(0);
+		mocks.videos.set(video.id, {
+			...video,
+			metadata: {
+				customThumbnail: { file: "custom-abc.jpg", source: "frame" },
+			},
+		});
+		const broken = await fetchOg(GET, "?videoId=abc123&v=abc");
+		expect(mocks.signedKeys).toEqual(["owner/abc123/thumbnail/custom-abc.jpg"]);
+		expect(broken.bytes.equals(generic.bytes)).toBe(true);
+	});
+
+	it("only shows a chosen thumbnail while it is selected", async () => {
+		const video = {
+			id: "abc123",
+			ownerId: "owner",
+			name: "Demo",
+			public: true,
+			password: null,
+		};
+		const image = await sharp({
+			create: { width: 120, height: 63, channels: 3, background: "red" },
+		})
+			.jpeg()
+			.toBuffer();
+		mocks.thumbnailUrl = `data:image/jpeg;base64,${image.toString("base64")}`;
+		mocks.videos.set(video.id, {
+			...video,
+			metadata: {
+				customThumbnail: { file: "custom-abc.jpg", source: "upload" },
+			},
+		});
+		const GET = await loadRoute();
+		const chosen = await fetchOg(GET, "?videoId=abc123&v=abc");
+		expect(chosen.headers["cache-control"]).toContain("no-store");
+		expect((await sharp(chosen.bytes).stats()).dominant.r).toBeGreaterThan(240);
+		mocks.videos.set(video.id, video);
+		const old = await fetchOg(GET, "?videoId=abc123&v=abc");
+		expect(old.headers.location).toBe("/api/video/og?videoId=abc123");
+		const cleared = await fetchOg(GET, "?videoId=abc123");
+		expect(cleared.bytes.equals(chosen.bytes)).toBe(false);
+		expect(mocks.storageReads).toBe(1);
 	});
 
 	it("renders the preview URL the app generates for a public video", async () => {

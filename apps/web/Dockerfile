@@ -12,6 +12,7 @@ COPY . .
 RUN --mount=type=cache,id=bun-1.4.4,target=/root/.bun/install/cache bun install --frozen-lockfile
 
 ARG NEXT_PUBLIC_DOCKER_BUILD=true
+ARG NEXT_PUBLIC_SOURCE_URL
 ENV NEXT_PUBLIC_WEB_URL=http://localhost:3000
 
 RUN bun run build:web

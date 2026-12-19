@@ -58,6 +58,7 @@ import {
 	serializeCapDrag,
 } from "@/lib/move-items";
 import { ThumbnailRequest } from "@/lib/Requests/ThumbnailRequest";
+import { VIDEO_PREVIEW_TITLE } from "@/lib/share-video-metadata";
 import { startBrowserDownload } from "@/lib/start-browser-download";
 import {
 	copyRichVideoLink,
@@ -341,7 +342,7 @@ export const CapCard = ({
 		try {
 			await copyRichVideoLink({
 				url: text,
-				title: cap.name || "Cap Recording",
+				title: cap.isScreenshot ? cap.name : VIDEO_PREVIEW_TITLE,
 				previewImageUrl: videoPreviewImageUrl(webUrl, cap.id),
 			});
 		} catch (error) {

@@ -85,13 +85,13 @@ describe("Cap oEmbed", () => {
 			version: "1.0",
 			type: "video",
 			provider_name: "Cap",
-			title: "Cap walkthrough",
-			author_name: "Richie",
+			title: "Video recording",
 			cache_age: 300,
 			width: 640,
 			height: 360,
 			duration: 64,
 		});
+		expect(result).not.toHaveProperty("author_name");
 		expect(result.html).toContain('src="https://cap.so/embed/abc123"');
 		expect(result.html).toContain(
 			'style="border:0;width:100%;aspect-ratio:640/360"',

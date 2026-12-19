@@ -6,10 +6,7 @@ import {
 	isJpegData,
 	validateThumbnailSourceFile,
 } from "@/lib/custom-thumbnail";
-import {
-	buildShareVideoMetadata,
-	getShareVideoUrls,
-} from "@/lib/share-video-metadata";
+import { buildShareVideoMetadata } from "@/lib/share-video-metadata";
 import {
 	customThumbnailKey,
 	getCustomThumbnailKey,
@@ -151,14 +148,10 @@ describe("thumbnail input checks", () => {
 describe("link previews with a custom thumbnail", () => {
 	const base = {
 		videoId: "vid123",
-		name: "Demo",
-		sourceType: "desktopMP4" as const,
 		webUrl: "https://cap.so",
-		width: 1920,
-		height: 1080,
 	};
 
-	it("versions the preview image and drops the animated preview", () => {
+	it("versions the preview image for custom thumbnails", () => {
 		const metadata = buildShareVideoMetadata({
 			...base,
 			thumbnailVersion: "lz9k2a",
@@ -176,14 +169,15 @@ describe("link previews with a custom thumbnail", () => {
 		]);
 	});
 
-	it("leaves previews unchanged for videos without one", () => {
+	it("uses the unversioned OG image for videos without a custom thumbnail", () => {
 		expect(buildShareVideoMetadata(base)).toEqual(
 			buildShareVideoMetadata({ ...base, thumbnailVersion: null }),
 		);
-		expect(getShareVideoUrls(base).ogImageUrl).toBe(
-			"https://cap.so/api/video/og?videoId=vid123",
-		);
 		const images = buildShareVideoMetadata(base).openGraph?.images;
-		expect(Array.isArray(images) ? images.length : 0).toBe(2);
+		expect(images).toEqual([
+			expect.objectContaining({
+				url: "https://cap.so/api/video/og?videoId=vid123",
+			}),
+		]);
 	});
 });

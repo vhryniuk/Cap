@@ -5,7 +5,10 @@ import {
 	getPublicShareVideo,
 	type PublicShareVideo,
 } from "@/lib/public-share-video";
-import { buildVideoOgImageUrl } from "@/lib/share-video-metadata";
+import {
+	buildVideoOgImageUrl,
+	VIDEO_PREVIEW_TITLE,
+} from "@/lib/share-video-metadata";
 import { sendSlackUnfurl } from "./client";
 import {
 	deleteSlackInstallationByTeamId,
@@ -55,9 +58,7 @@ export const buildSlackVideoBlock = ({
 	shareUrl: string;
 	webUrl: string;
 }) => {
-	const title = truncate(video.name.trim() || "Cap recording", 199);
 	const embedUrl = new URL(`/embed/${video.id}`, webUrl);
-	embedUrl.searchParams.set("autoplay", "true");
 	embedUrl.searchParams.set("slack", "true");
 	const thumbnailUrl = buildVideoOgImageUrl({
 		videoId: video.id,
@@ -69,7 +70,7 @@ export const buildSlackVideoBlock = ({
 		type: "video",
 		title: {
 			type: "plain_text",
-			text: title,
+			text: VIDEO_PREVIEW_TITLE,
 			emoji: true,
 		},
 		title_url: shareUrl,
@@ -79,10 +80,9 @@ export const buildSlackVideoBlock = ({
 			emoji: true,
 		},
 		video_url: embedUrl.toString(),
-		alt_text: truncate(`Watch ${video.name}`, 200),
+		alt_text: VIDEO_PREVIEW_TITLE,
 		thumbnail_url: thumbnailUrl,
 		provider_name: "Cap",
-		...(video.ownerName ? { author_name: truncate(video.ownerName, 49) } : {}),
 	};
 };
 

@@ -56,6 +56,7 @@ import { SignedImageUrl } from "@/components/SignedImageUrl";
 import { Tooltip } from "@/components/Tooltip";
 import { getClientErrorMessage } from "@/lib/client-error-message";
 import type { ShareDashboardDestination } from "@/lib/share-dashboard-destination";
+import { VIDEO_PREVIEW_TITLE } from "@/lib/share-video-metadata";
 import {
 	copyRichVideoLink,
 	videoPreviewImageUrl,
@@ -502,7 +503,7 @@ export const ShareHeader = ({
 	const copyShareLink = (url: string) =>
 		copyRichVideoLink({
 			url,
-			title: displayTitle || "Cap Recording",
+			title: data.isScreenshot ? displayTitle : VIDEO_PREVIEW_TITLE,
 			previewImageUrl: videoPreviewImageUrl(webUrl, data.id),
 		});
 
@@ -899,7 +900,7 @@ export const ShareHeader = ({
 					open={isShareLinkDialogOpen}
 					onOpenChange={setIsShareLinkDialogOpen}
 					videoId={data.id}
-					videoTitle={displayTitle}
+					videoTitle={data.isScreenshot ? displayTitle : VIDEO_PREVIEW_TITLE}
 					shareUrl={getVideoLink()}
 					isPublic={Boolean(data.public)}
 					canManageAccess={Boolean(isOwner)}
@@ -1108,6 +1109,17 @@ export const ShareHeader = ({
 									)}
 								</div>
 							</div>
+							<a
+								href={
+									process.env.NEXT_PUBLIC_SOURCE_URL ||
+									"https://github.com/vhryniuk/Cap"
+								}
+								className="shrink-0 text-xs text-gray-11 underline underline-offset-2 hover:text-gray-12"
+								target="_blank"
+								rel="noreferrer"
+							>
+								Source code
+							</a>
 						</div>
 						{user !== null && (
 							// Holds its own width so the title, not this, absorbs what the

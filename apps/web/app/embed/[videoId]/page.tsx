@@ -66,10 +66,6 @@ export async function generateMetadata(
 				onSome: ([video]) => ({
 					...buildShareVideoMetadata({
 						videoId,
-						name: video.name,
-						sourceType: video.source.type,
-						width: Option.getOrNull(video.width),
-						height: Option.getOrNull(video.height),
 						webUrl: buildEnv.NEXT_PUBLIC_WEB_URL,
 						thumbnailVersion: getCustomThumbnailVersion(
 							Option.getOrNull(video.metadata),

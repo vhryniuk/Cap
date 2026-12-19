@@ -16,6 +16,7 @@ import {
 	loadOgThumbnail,
 	type OgThumbnail,
 } from "@/lib/og/thumbnail";
+import { VIDEO_PREVIEW_TITLE } from "@/lib/share-video-metadata";
 
 export type VideoOgData = {
 	title: string;
@@ -52,36 +53,6 @@ export const formatDuration = (seconds: number) => {
 	}
 	return `${mins}:${String(secs).padStart(2, "0")}`;
 };
-
-const PlayButton = ({ size }: { size: number }) => (
-	<div
-		style={{
-			display: "flex",
-			width: size,
-			height: size,
-			borderRadius: 9999,
-			background: "rgba(255,255,255,0.92)",
-			alignItems: "center",
-			justifyContent: "center",
-			boxShadow:
-				"0 18px 40px -8px rgba(17,24,39,0.45), 0 0 0 8px rgba(255,255,255,0.28)",
-		}}
-	>
-		<svg
-			role="img"
-			aria-label="Play"
-			width={Math.round(size * 0.36)}
-			height={Math.round(size * 0.36)}
-			viewBox="0 0 24 24"
-			style={{ marginLeft: Math.round(size * 0.05) }}
-		>
-			<path
-				d="M7 3.8c0-.8.9-1.3 1.6-.9l12 7.6c.6.4.6 1.3 0 1.7l-12 7.6c-.7.4-1.6-.1-1.6-.9Z"
-				fill={OG_INK}
-			/>
-		</svg>
-	</div>
-);
 
 const LockIcon = ({ size }: { size: number }) => (
 	<svg
@@ -124,35 +95,33 @@ const THUMB_W = 600;
 const THUMB_H = Math.round((THUMB_W * 9) / 16);
 const FRAME_PAD = 12;
 
-const ThumbnailImage = ({ thumbnail }: { thumbnail: OgThumbnail }) => {
-	const rect = coverRect(thumbnail, { width: THUMB_W, height: THUMB_H });
+const ThumbnailImage = ({
+	thumbnail,
+	width,
+	height,
+}: {
+	thumbnail: OgThumbnail;
+	width: number;
+	height: number;
+}) => {
+	const rect = coverRect(thumbnail, { width, height });
 	return (
-		<div
-			style={{
-				display: "flex",
-				position: "absolute",
-				top: rect.top,
-				left: rect.left,
-				width: rect.width,
-				height: rect.height,
-				backgroundImage: `url(${thumbnail.src})`,
-				backgroundSize: `${rect.width}px ${rect.height}px`,
-				backgroundRepeat: "no-repeat",
-			}}
+		<img
+			alt=""
+			src={thumbnail.src}
+			width={rect.width}
+			height={rect.height}
+			style={{ position: "absolute", top: rect.top, left: rect.left }}
 		/>
 	);
 };
 
-const Thumbnail = ({
+const Screenshot = ({
 	mesh,
 	thumbnail,
-	duration,
-	isScreenshot,
 }: {
 	mesh: string;
 	thumbnail?: OgThumbnail;
-	duration?: number;
-	isScreenshot?: boolean;
 }) => (
 	<MeshFrame
 		mesh={mesh}
@@ -174,43 +143,58 @@ const Thumbnail = ({
 				boxShadow: "0 0 0 1px rgba(17,24,39,0.06)",
 			}}
 		>
-			{thumbnail && <ThumbnailImage thumbnail={thumbnail} />}
-			{thumbnail && !isScreenshot && (
-				<div
-					style={{
-						display: "flex",
-						position: "absolute",
-						top: 0,
-						left: 0,
-						width: "100%",
-						height: "100%",
-						background:
-							"linear-gradient(180deg, rgba(17,24,39,0.06) 0%, rgba(17,24,39,0.18) 55%, rgba(17,24,39,0.42) 100%)",
-					}}
+			{thumbnail && (
+				<ThumbnailImage
+					thumbnail={thumbnail}
+					width={THUMB_W}
+					height={THUMB_H}
 				/>
-			)}
-			{!isScreenshot && <PlayButton size={96} />}
-			{!isScreenshot && duration != null && duration > 0 && (
-				<div
-					style={{
-						display: "flex",
-						position: "absolute",
-						right: 16,
-						bottom: 16,
-						padding: "6px 12px",
-						borderRadius: 999,
-						background: "rgba(17,17,17,0.72)",
-						fontFamily: OG_MONO,
-						fontSize: 18,
-						letterSpacing: 0.6,
-						color: "white",
-					}}
-				>
-					{formatDuration(duration)}
-				</div>
 			)}
 		</div>
 	</MeshFrame>
+);
+
+const videoLayout = (thumbnail: OgThumbnail | undefined, duration?: number) => (
+	<div
+		style={{
+			display: "flex",
+			position: "relative",
+			width: OG_WIDTH,
+			height: OG_HEIGHT,
+			overflow: "hidden",
+			background: "#111827",
+			color: "white",
+			alignItems: "center",
+			justifyContent: "center",
+		}}
+	>
+		{thumbnail ? (
+			<ThumbnailImage
+				thumbnail={thumbnail}
+				width={OG_WIDTH}
+				height={OG_HEIGHT}
+			/>
+		) : (
+			<span style={{ fontSize: 56 }}>{VIDEO_PREVIEW_TITLE}</span>
+		)}
+		{duration != null && duration > 0 && (
+			<div
+				style={{
+					display: "flex",
+					position: "absolute",
+					right: 24,
+					bottom: 24,
+					padding: "6px 12px",
+					borderRadius: 8,
+					background: "rgba(0,0,0,0.8)",
+					fontFamily: OG_MONO,
+					fontSize: 28,
+				}}
+			>
+				{formatDuration(duration)}
+			</div>
+		)}
+	</div>
 );
 
 const InitialAvatar = ({ name }: { name: string }) => (
@@ -239,7 +223,7 @@ const videoTitleSize = (title: string) => {
 	return 42;
 };
 
-const videoLayout = (
+const screenshotLayout = (
 	video: VideoOgData,
 	thumbnail: OgThumbnail | undefined,
 	assets: Awaited<ReturnType<typeof loadOgAssets>>,
@@ -254,12 +238,7 @@ const videoLayout = (
 					top: Math.round((OG_HEIGHT - THUMB_H - FRAME_PAD * 2) / 2) + 20,
 				}}
 			>
-				<Thumbnail
-					mesh={assets.mesh}
-					thumbnail={thumbnail}
-					duration={video.duration}
-					isScreenshot={video.isScreenshot}
-				/>
+				<Screenshot mesh={assets.mesh} thumbnail={thumbnail} />
 			</div>
 			<div
 				style={{
@@ -377,7 +356,9 @@ export async function renderVideoOg(variant: VideoOgVariant) {
 	const element = (() => {
 		switch (variant.kind) {
 			case "video":
-				return videoLayout(variant.video, thumbnail, assets);
+				return variant.video.isScreenshot
+					? screenshotLayout(variant.video, thumbnail, assets)
+					: videoLayout(thumbnail, variant.video.duration);
 			case "locked":
 				return statusLayout(
 					{
@@ -413,7 +394,10 @@ export async function renderVideoOg(variant: VideoOgVariant) {
 		width: OG_WIDTH,
 		height: OG_HEIGHT,
 		fonts,
-		headers: VIDEO_OG_HEADERS,
+		headers:
+			variant.kind === "video" && !variant.video.isScreenshot && thumbnail
+				? { ...VIDEO_OG_HEADERS, "Cache-Control": "no-store" }
+				: VIDEO_OG_HEADERS,
 	});
 }
 

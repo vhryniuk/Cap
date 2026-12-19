@@ -2,6 +2,8 @@
 // pasting into an email gives a clickable thumbnail. The HTML also shows the
 // URL itself, so apps that paste the HTML as text still get a working link.
 
+import { buildVideoOgImageUrl } from "@/lib/share-video-metadata";
+
 const escapeHtml = (value: string) =>
 	value
 		.replace(/&/g, "&amp;")
@@ -21,15 +23,11 @@ export type RichVideoLink = {
 	/** The share URL to copy (may include ?t= timestamp). */
 	url: string;
 	title: string;
-	/**
-	 * Absolute, publicly fetchable image URL (email proxies fetch it without
-	 * cookies). The animated preview GIF with the OG card as fallback.
-	 */
 	previewImageUrl: string;
 };
 
 export const videoPreviewImageUrl = (webUrl: string, videoId: string) =>
-	`${webUrl}/api/video/preview?videoId=${videoId}&fallback=og`;
+	buildVideoOgImageUrl({ webUrl, videoId });
 
 export const richVideoLinkHtml = ({
 	url,

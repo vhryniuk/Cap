@@ -54,6 +54,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-args: NEXT_PUBLIC_SOURCE_URL=${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
           platforms: linux/${{ matrix.platform }}
           push: true
           outputs: type=image,name=ghcr.io/${{ env.REPOSITORY_OWNER }}/cap-web,push-by-digest=true
@@ -105,6 +106,8 @@ jobs:
           echo "REPOSITORY_OWNER=${GITHUB_REPOSITORY_OWNER@L}" >>${GITHUB_ENV}
 
       - name: Create Image Manifest
+        env:
+          TAG: ${{ inputs.tag || 'latest' }}
         run: |
-          docker buildx imagetools create -t ghcr.io/${{ env.REPOSITORY_OWNER }}/cap-web:${{ inputs.tag || 'latest' }} \
+          docker buildx imagetools create -t "ghcr.io/${REPOSITORY_OWNER}/cap-web:${TAG}" \
             $(find /tmp/digests -type f -not -path "*/\.*" -exec basename {} \; | xargs -I {} echo "ghcr.io/${{ env.REPOSITORY_OWNER }}/cap-web@sha256:{}")

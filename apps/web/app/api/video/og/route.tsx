@@ -3,7 +3,6 @@ import type { NextRequest } from "next/server";
 import { generateVideoOgImage } from "@/actions/videos/get-og-image";
 import { renderVideoOgStatus } from "@/lib/og/video-og";
 
-// Headroom for the ffmpeg poster-frame fallback on unprocessed videos.
 export const maxDuration = 30;
 
 const VIDEO_ID_PATTERN = /^[0-9A-Za-z_-]{1,64}$/;
